@@ -59,6 +59,7 @@ import re
 import shutil
 import sys
 import time
+import urllib.error
 import urllib.request
 
 
@@ -95,8 +96,36 @@ DATEIEN = ['__init__.py', 'browse_media.py', 'client_wrapper.py', 'config_flow.p
 
 
 def hol(name):
-    r = urllib.request.Request(QUELLE + name, headers={'User-Agent': 'curl'})
-    return urllib.request.urlopen(r, timeout=40).read().decode('utf-8')
+    """Eine Datei der Vorlage holen - mit Geduld bei 429 und 5xx.
+
+    Am 2026-11-30 brach der woechentliche Lauf auf GitHub mit "HTTP Error 429:
+    Too Many Requests" von raw.githubusercontent.com ab (die Runner teilen sich
+    ihre Adressen) und legte dafuer das Issue "Generator passt nicht" an - ein
+    Fehlalarm, die Vorlage passte. Darum bis zu fuenf Versuche mit wachsender
+    Pause (Retry-After zaehlt, hoechstens 120 s). Scheitert es trotzdem, endet
+    der Lauf mit DOWNLOAD FEHLGESCHLAGEN; daran erkennt der Workflow, dass
+    kein Issue faellig ist. Ein 404 bleibt ein echter Fehler: dann fehlt die
+    Datei in dieser HA-Fassung, und genau das soll auffallen.
+    """
+    url = QUELLE + name
+    for versuch in range(1, 6):
+        r = urllib.request.Request(url, headers={'User-Agent': 'curl'})
+        try:
+            return urllib.request.urlopen(r, timeout=40).read().decode('utf-8')
+        except urllib.error.HTTPError as e:
+            if e.code != 429 and e.code < 500:
+                raise
+            fehler = 'HTTP %d' % e.code
+            warte = e.headers.get('Retry-After') or ''
+            warte = int(warte) if warte.isdigit() else 0
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            fehler = str(getattr(e, 'reason', e))
+            warte = 0
+        if versuch < 5:
+            warte = min(max(warte, 10 * versuch), 120)
+            print('  %s bei %s - Versuch %d/5, warte %d s' % (fehler, name, versuch, warte))
+            time.sleep(warte)
+    sys.exit('DOWNLOAD FEHLGESCHLAGEN: %s (%s) - kein Bruch der Vorlage' % (name, fehler))
 
 
 # Erst holen, dann sichern, dann schreiben. Der Reihe nach, weil ein

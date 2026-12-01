@@ -47,7 +47,7 @@ The comments inside the generator are German and explain *why* each change exist
 3. Regenerate, then test on a real Home Assistant: media browser root, a library, an episode with track choice, play, resume, search inside a library, seek.
 4. Release: tag = HA version the template came from (`v2026.9.3`), `gh release create`. HACS shows updates from releases. A change to the generator without a new HA version gets a fourth number (`v2026.11.1.1`).
 
-The weekly workflow `.github/workflows/vorlage-pruefen.yml` does step 1 against the latest HA release and opens an issue when it fails.
+The weekly workflow `.github/workflows/vorlage-pruefen.yml` does step 1 against the latest HA release and opens an issue when it fails. Downloads are retried on 429/5xx (GitHub rate-limits shared runner addresses); if they still fail, the generator ends with `DOWNLOAD FEHLGESCHLAGEN` and the run goes red without an issue, because the template itself is fine.
 
 ## Version history of the template
 

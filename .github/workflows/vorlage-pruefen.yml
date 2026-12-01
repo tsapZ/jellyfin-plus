@@ -1,5 +1,6 @@
 # Checks every week whether the generator still applies to the latest Home Assistant release.
 # Fails -> issue (a named replacement no longer matches, see AGENTS.md).
+# Download fails even after retries (rate limit, outage) -> red run, but no issue: the template is not broken.
 # Applies but output changed -> branch with the regenerated files (open the PR by hand, then release).
 name: Vorlage pruefen
 
@@ -22,9 +23,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
 
@@ -46,6 +47,10 @@ jobs:
       - name: Issue if a replacement no longer applies
         if: steps.bau.outcome == 'failure'
         run: |
+          if grep -q "DOWNLOAD FEHLGESCHLAGEN" bau.log; then
+            echo "::error::Download from home-assistant/core failed after retries (rate limit or outage) - not a template break, no issue."
+            exit 1
+          fi
           titel="Generator passt nicht zu HA ${{ steps.ha.outputs.version }}"
           offen=$(gh issue list --state open --search "\"$titel\" in:title" --json number --jq length)
           if [ "$offen" = "0" ]; then
