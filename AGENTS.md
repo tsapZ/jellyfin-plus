@@ -45,13 +45,14 @@ The comments inside the generator are German and explain *why* each change exist
 1. Run the generator with the new version.
 2. If an assert fails: diff the official integration between the old and new version (`homeassistant/components/jellyfin/` on GitHub), adapt **ALT** (and if needed **NEU**) of that replacement. Check whether Home Assistant now does natively what the replacement did – then drop the replacement instead of fighting it (example: HA 2026.11 added `can_search` and folder-scoped search on its own).
 3. Regenerate, then test on a real Home Assistant: media browser root, a library, an episode with track choice, play, resume, search inside a library, seek.
-4. Release: tag = HA version the template came from (`v2026.9.3`), `gh release create`. HACS shows updates from releases. A change to the generator without a new HA version gets a fourth number (`v2026.11.1.1`).
+4. Release: tag = HA version the template came from (`v2026.9.3`), `gh release create`. HACS shows updates from releases. A change to the generator without a new HA version gets a fourth number (`v2026.11.1.1`). Delete the workflow's `vorlage-<version>` branch after merging; an unmerged one is superseded by the next HA release anyway.
 
 The weekly workflow `.github/workflows/vorlage-pruefen.yml` does step 1 against the latest HA release and opens an issue when it fails. Downloads are retried on 429/5xx (GitHub rate-limits shared runner addresses); if they still fail, the generator ends with `DOWNLOAD FEHLGESCHLAGEN` and the run goes red without an issue, because the template itself is fine.
 
 ## Version history of the template
 
 - **HA 2026.11** changed `browse_media.py` (`item_payload` reports `can_search`, `search_items` builds its results with `item_payload` and searches per media class), `coordinator.py` (sessions reporting as the server are dropped), switched `config_flow.py` from `voluptuous` to `probatio` and added a *reconfigure* step. The generator handles both 2026.9 and 2026.11: each affected replacement checks which form it finds (`KANN_SUCHEN_2611`, `ALT_SUCHE_2611`, `SERVER_2611`, `probatio`), and patch 4b is skipped because 2026.11 sets `can_search=True` itself. Releases: `v2026.9.3` for HA 2026.9/2026.10, `v2026.11.1` for HA ≥ 2026.11.
+- **HA 2026.11.3** only changed `media_source.py` (artists are listed via the album-artists endpoint, albums looked up by `AlbumArtistIds`), which no replacement touches. Release `v2026.11.3`.
 
 ## Where this comes from
 
