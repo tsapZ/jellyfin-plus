@@ -31,7 +31,7 @@ Do not run it next to the official Jellyfin integration with the same user – e
 
 ## Versions
 
-The integration is generated from the official one at a specific Home Assistant version (`version` in `manifest.json`). A weekly workflow regenerates it against the latest Home Assistant release and opens an issue if a modification no longer applies. Tested: Home Assistant 2026.9.3, 2026.11.1 and 2026.11.3, Jellyfin 12.4. Releases from `v2026.11.1` on need HA ≥ 2026.11; on older HA install `v2026.9.3`.
+The integration is generated from the official one at a specific Home Assistant version (`version` in `manifest.json`). A weekly workflow regenerates it against the latest Home Assistant release and opens an issue if a modification no longer applies. Tested: Home Assistant 2026.9.3, 2026.11.1 and 2026.11.3 in daily use, 2026.12.0 by loading every module in the official container; Jellyfin 12.4. Releases from `v2026.12.0` on need HA ≥ 2026.12 – on HA 2026.11 install `v2026.11.3` (it also runs on 2026.12), on older HA `v2026.9.3`.
 
 ## For AI agents and contributors
 
