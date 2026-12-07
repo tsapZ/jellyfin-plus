@@ -74,5 +74,19 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "cannot_remove_active_device": {
+      "message": "Dieses Geraet ist noch mit Jellyfin verbunden und laesst sich nicht entfernen, solange der Client aktiv ist. Stattdessen deaktivieren oder ausblenden."
+    },
+    "cannot_remove_server_device": {
+      "message": "Das Geraet des Jellyfin-Servers laesst sich nicht entfernen. Stattdessen die Integration Jellyfin Plus entfernen."
+    },
+    "server_unreachable": {
+      "message": "Der Jellyfin-Server ist nicht erreichbar."
+    },
+    "update_failed": {
+      "message": "Fehler bei der Verbindung zum Jellyfin-Server: {error}"
+    }
   }
 }

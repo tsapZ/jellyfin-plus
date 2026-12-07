@@ -552,6 +552,36 @@ def fetch_items(
     ]
 
 
+def fetch_search_items(
+    client: JellyfinClient,
+    query: SearchMediaQuery,
+    media_types: list[str] | list[None],
+) -> list[dict[str, Any]]:
+    """Search items in Jellyfin server for each media type."""
+    items: list[dict[str, Any]] = []
+    for media_type in media_types:
+        if query.media_content_type == MediaType.ARTIST:
+            # The items of a by-name artist are not its descendants, so a
+            # parentId search finds nothing. Filter on the artist instead.
+            items_dict = client.jellyfin.user_items(
+                params={
+                    "searchTerm": query.search_query,
+                    "Recursive": True,
+                    "IncludeItemTypes": media_type,
+                    "Limit": 20,
+                    "ArtistIds": query.media_content_id,
+                },
+            )
+        else:
+            items_dict = client.jellyfin.search_media_items(
+                term=query.search_query,
+                media=media_type,
+                parent_id=query.media_content_id,
+            )
+        items.extend(items_dict.get("Items", []))
+    return items
+
+
 async def search_items(
     hass: HomeAssistant, client: JellyfinClient, user_id: str, query: SearchMediaQuery
 ) -> list[BrowseMedia]:
