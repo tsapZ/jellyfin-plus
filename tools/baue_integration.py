@@ -355,14 +355,53 @@ ALT_SUCHE_2611 = """    items: list[dict[str, Any]] = []
         items.extend(items_dict.get("Items", []))
 
     return [await item_payload(hass, client, user_id, item) for item in items]"""
+# Ab HA 2026.12 steckt die Schleife in einer eigenen Hilfsfunktion
+# fetch_search_items, die als EIN Executor-Auftrag laeuft; search_items
+# berechnet nur noch die Medienklassen und ruft sie auf. Ersetzt wird
+# derselbe Rumpf wie bei 2026.11 - die erzeugte search_items ist damit
+# Zeichen fuer Zeichen dieselbe. fetch_search_items bleibt stehen, ungenutzt:
+# ein Muster, das sie mit einschliesst, braeche bei jeder Aenderung daran,
+# obwohl sie fuer die eigene Suche keine Rolle spielt.
+ALT_SUCHE_2612 = """    # Search for items based on media filter classes (or all if none specified)
+    media_types: list[str] | list[None] = []
+    if query.media_filter_classes:
+        # Jellyfin ignores unknown item types and returns unfiltered results,
+        # so skip classes that have no Jellyfin item type. Classes can share an
+        # item type, so search each item type once.
+        media_types = list(
+            dict.fromkeys(
+                ",".join(SEARCH_ITEM_TYPE_MAP[media_class])
+                for media_class in query.media_filter_classes
+                if media_class in SEARCH_ITEM_TYPE_MAP
+            )
+        )
+    else:
+        media_types = [None]
+
+    items = await hass.async_add_executor_job(
+        fetch_search_items, client, query, media_types
+    )
+
+    return [await item_payload(hass, client, user_id, item) for item in items]"""
 SUCHE_ALT_FORM = ALT_SUCHE in t
 if SUCHE_ALT_FORM:
     t = t.replace(ALT_SUCHE, NEU_SUCHE, 1)
 elif ALT_SUCHE_2611 in t:
     t = t.replace(ALT_SUCHE_2611, NEU_SUCHE + chr(10) + chr(10)
                   + "    return [await item_payload(hass, client, user_id, item) for item in items]", 1)
+elif ALT_SUCHE_2612 in t:
+    t = t.replace(ALT_SUCHE_2612, NEU_SUCHE + chr(10) + chr(10)
+                  + "    return [await item_payload(hass, client, user_id, item) for item in items]", 1)
 else:
     raise AssertionError('search_items nicht wie erwartet')
+
+# NEU_SUCHE braucht partial. 2026.12 importiert es nicht mehr, weil die
+# Vorlage es nirgends mehr benutzt. py_compile merkt das NICHT - der Fehler
+# kaeme erst als NameError, sobald jemand im Medienbrowser sucht.
+if 'partial(' in t and 'from functools import partial' not in t:
+    assert t.count('import asyncio' + chr(10)) == 1, 'Importe in browse_media nicht wie erwartet'
+    t = t.replace('import asyncio' + chr(10),
+                  'import asyncio' + chr(10) + 'from functools import partial' + chr(10), 1)
 
 ALT_TREFFER = """    for item in items:
         content_type: str = item["MediaType"]
@@ -1399,6 +1438,35 @@ EN = {
         }
     },
 }
+
+# Ab HA 2026.12 wirft die Vorlage uebersetzte Fehler (Geraet entfernen,
+# Server nicht erreichbar) - nur mit translation_key, der Text steht unter
+# "exceptions" in strings.json. Weil diese Datei hier durch eigene Texte
+# ersetzt wird, zeigte HA sonst den nackten Schluessel ("update_failed").
+# Uebernommen wird nur, was die Vorlage wirklich hat: aeltere Fassungen
+# bekommen keinen Block, und ein kuenftiger Schluessel kommt wenigstens mit
+# dem englischen Text der Vorlage mit.
+FEHLER_DE = {
+    "cannot_remove_active_device": "Dieses Geraet ist noch mit Jellyfin verbunden und laesst sich nicht entfernen, solange der Client aktiv ist. Stattdessen deaktivieren oder ausblenden.",
+    "cannot_remove_server_device": "Das Geraet des Jellyfin-Servers laesst sich nicht entfernen. Stattdessen die Integration Jellyfin Plus entfernen.",
+    "server_unreachable": "Der Jellyfin-Server ist nicht erreichbar.",
+    "update_failed": "Fehler bei der Verbindung zum Jellyfin-Server: {error}",
+}
+FEHLER_EN = {
+    "cannot_remove_server_device": "The Jellyfin server device cannot be removed. Remove the Jellyfin Plus integration instead.",
+}
+_fehler = json.loads(inhalt['strings.json']).get('exceptions') or {}
+if _fehler:
+    EN['exceptions'] = {}
+    DE['exceptions'] = {}
+    for _k, _v in sorted(_fehler.items()):
+        _vorlage = _v['message']
+        assert '[%key:' not in _vorlage, 'Fehlertext %s verweist auf HA-Textbausteine' % _k
+        EN['exceptions'][_k] = {'message': FEHLER_EN.get(_k, _vorlage)}
+        DE['exceptions'][_k] = {'message': FEHLER_DE.get(_k, _vorlage)}
+        for _text in (EN['exceptions'][_k]['message'], DE['exceptions'][_k]['message']):
+            assert set(re.findall(r'[{](\w+)[}]', _text)) == set(re.findall(r'[{](\w+)[}]', _vorlage)), \
+                'Platzhalter im Fehlertext %s passen nicht zur Vorlage' % _k
 
 inhalt["strings.json"] = json.dumps(EN, indent=2, ensure_ascii=False)
 inhalt["translations/en.json"] = json.dumps(EN, indent=2, ensure_ascii=False)
